@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jelly Bloop: a tap-to-bloop ocean game</title>
+<meta name="description" content="Bloop a jellyfish through the coral, collect coins, level up and dress it up in the shop. Free in your browser, on phones and computers.">
+<meta property="og:title" content="Jelly Bloop">
+<meta property="og:description" content="Bloop a jellyfish through the coral, collect coins and level up. Free in your browser.">
+<meta name="theme-color" content="#06233f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AA%BC%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#06233f;--lagoon:#46bedc;--jelly:#ff78be;--foam:#eaf8fb;--mist:#9cc9d8;--sand:#ebd296;--ink:#04162a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;font-family:Fredoka,ui-rounded,system-ui,sans-serif;font-size:18px;line-height:1.6;color:var(--foam);background:linear-gradient(180deg,#0b3a63 0,#06233f 40%,#041a30 100%)}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.hero{padding:56px 0 48px}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.jelly{display:block;width:76px;height:auto;margin-bottom:14px}
+h1{margin:0 0 18px;font-size:clamp(3.4rem,9vw,6.4rem);line-height:.95;font-weight:700;letter-spacing:-.02em}
+.lede{max-width:30ch;margin:0 0 28px;font-size:1.3rem;color:#cfeef6}
+.play{display:inline-block;padding:16px 34px;border-radius:999px;background:var(--jelly);color:var(--ink);font-size:1.25rem;font-weight:600;text-decoration:none}
+.play:hover{background:#ff94cb}
+.play:focus-visible,a:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
+.note{margin:18px 0 0;font-size:1rem;color:var(--mist)}
+.screen{justify-self:center;width:min(100%,360px);aspect-ratio:9/16;max-height:80vh;overflow:hidden;border-radius:30px;border:3px solid rgba(234,248,251,.22);background:#0d2457;box-shadow:0 0 60px rgba(70,190,220,.28)}
+.screen iframe{display:block;width:100%;height:100%;border:0}
+main section{padding:40px 0;border-top:2px solid rgba(70,190,220,.18)}
+main section .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px 48px}
+h2{margin:0;font-size:2rem;line-height:1.15;font-weight:600}
+p{max-width:62ch;margin:0 0 14px}
+kbd{padding:1px 9px;border-radius:8px;border:2px solid rgba(234,248,251,.4);font:inherit;font-size:.9em;background:rgba(234,248,251,.08)}
+.coins{display:flex;flex-wrap:wrap;gap:12px 26px;margin:0;padding:0;list-style:none}
+.coins li{display:flex;align-items:center;gap:10px}
+.coin{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-weight:700;font-size:1rem;color:var(--ink);border:3px solid;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
+.c1{background:#e0a35c;border-color:#a86b2c}
+.c2{background:#cfd9e6;border-color:#8fa0b5}
+.c5{background:#8f7bff;border-color:#5a45d6;color:#fff}
+.c10{background:#ffd23f;border-color:#ff9f1c;box-shadow:0 0 14px rgba(255,210,63,.7),inset 0 0 0 3px rgba(255,255,255,.35)}
+footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1rem;color:var(--mist)}
+@media (max-width:860px){
+  .hero{padding-top:36px}
+  .hero .wrap,main section .wrap{grid-template-columns:1fr}
+  .screen{display:none}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <svg class="jelly" viewBox="0 0 80 100" role="img" aria-label="A pink jellyfish">
+        <g stroke="#ffa0d7" stroke-width="5" stroke-linecap="round" fill="none"><path d="M24 56q-4 14 0 30"/><path d="M34 58q4 14 0 32"/><path d="M46 58q-4 14 0 32"/><path d="M56 56q4 14 0 30"/></g>
+        <circle cx="40" cy="38" r="28" fill="#ff78be"/>
+        <circle cx="30" cy="26" r="8" fill="#ffc3e4"/>
+        <circle cx="32" cy="38" r="4.5" fill="#2d1946"/><circle cx="50" cy="38" r="4.5" fill="#2d1946"/>
+      </svg>
+      <h1>Jelly Bloop</h1>
+      <p class="lede">Tap to bloop a jellyfish through the coral. The sea gets faster and tighter the further you go.</p>
+      <a class="play" href="play.html">Play full screen</a>
+      <p class="note">Free. Works on phones and computers. Your progress saves in this browser.</p>
+    </div>
+    <div class="screen"><iframe src="play.html" title="Jelly Bloop, playable right here" loading="lazy"></iframe></div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <h2>How to play</h2>
+      <div>
+        <p>Tap, click or press Space to bloop upward. Let go and you sink. Slip through the gaps between the coral without touching anything.</p>
+        <p>Some gaps hold a coin. Grab it and it turns into gold:</p>
+        <ul class="coins">
+          <li><span class="coin c1">1</span>Bronze</li>
+          <li><span class="coin c2">2</span>Silver</li>
+          <li><span class="coin c5">5</span>Purple</li>
+          <li><span class="coin c10">10</span>Glowing gold</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <h2>Levels and checkpoints</h2>
+      <div>
+        <p>Every 50 tubes you reach a new level, and the sea gets a little faster with tighter gaps. The road to tube 500 keeps getting harder, so stay sharp.</p>
+        <p>Each level also unlocks a checkpoint. If you crash, retry from your last checkpoint instead of the very start.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <h2>Spend your gold</h2>
+      <div>
+        <p>The shop has a fresh featured row every day at midnight, plus basics that are always on sale. Buy skins, trails, hats, tube colors and bloop sounds, then equip them from your locker.</p>
+        <p>It is all about style, so nobody gets an unfair edge.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <h2>Good to know</h2>
+      <div>
+        <p>Pause the game to save it, rename your saves and pick up where you left off. You can switch between day and night, and hide the on-screen info with the slider.</p>
+        <p>On a computer, click the game once, then use <kbd>Space</kbd> to bloop, <kbd>P</kbd> to pause and <kbd>N</kbd> for day and night.</p>
+        <p>Your progress is saved in this browser on this device. Clearing your site data erases it.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <h2>Ready?</h2>
+      <div><a class="play" href="play.html">Play Jelly Bloop</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Jelly Bloop is an original game made with Claude.</div>
+</footer>
+</body>
+</html>
