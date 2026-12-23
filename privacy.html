@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and cookies | Jelly Bloop</title>
+<meta name="description" content="What Jelly Bloop stores on your device, how visits are counted, and how to opt out.">
+<meta name="theme-color" content="#06233f">
+<style>
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fredoka.woff2) format('woff2')}
+*{box-sizing:border-box}
+body{margin:0;font:400 18px/1.65 Fredoka,ui-rounded,system-ui,sans-serif;color:#eaf8fb;background:#06233f}
+.wrap{max-width:760px;margin:0 auto;padding:28px 24px 64px}
+a{color:#8fdcf0}
+a:focus-visible,button:focus-visible{outline:3px solid #ebd296;outline-offset:3px}
+h1{margin:20px 0 6px;font-size:clamp(2.2rem,7vw,3.2rem);line-height:1.08;font-weight:700}
+h2{margin:36px 0 8px;font-size:1.45rem;line-height:1.2;font-weight:600}
+p,ul{margin:0 0 14px}li{margin-bottom:6px}
+.date{color:#9cc9d8}
+.sum{padding:18px 20px;border-radius:16px;background:#0f3a5f}.sum p:last-child{margin:0}
+dl{margin:0 0 18px}dt{margin-top:16px;font-weight:600}dd{margin:2px 0 0}
+code{font:inherit;font-weight:500;overflow-wrap:anywhere}
+button{padding:12px 22px;border:0;border-radius:999px;font:600 1.05rem Fredoka,ui-rounded,system-ui,sans-serif;color:#04162a;background:#ff78be;cursor:pointer}
+nav a{display:inline-block;padding:10px 20px 10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Site"><a href="./">Back to Jelly Bloop</a></nav>
+<main>
+<h1>Privacy and cookies</h1>
+<p class="date">Last updated 23 December 2026</p>
+<div class="sum">
+<p>There are no accounts, no ads and no cookies.</p>
+<p>The game saves your progress on your own device. Visits are counted so I can see roughly how many people play and from which countries, without storing your IP address in those statistics.</p>
+</div>
+
+<h2>Who runs this site</h2>
+<p>Jelly Bloop is a hobby project run by Ville in Sweden (<a href="https://github.com/Ville2557">Ville2557 on GitHub</a>). "I" on this page means him.</p>
+
+<h2>What is stored on your device</h2>
+<p>The game uses your browser's local storage, which works a bit like cookies but is never sent anywhere. It holds your best score, gold, saved games (with the names you give them), checkpoints, shop items and settings. The entries all start with <code>jellyBloop</code>.</p>
+<p>This is needed to give you what you asked for, a game that remembers your progress, so it doesn't need a consent banner. It stays until you clear this site's data in your browser. I can't see it.</p>
+
+<h2>What is collected when you visit</h2>
+<dl>
+<dt>Visit counts, by GoatCounter</dt>
+<dd>When you open the front page or start a game, your browser loads one tiny image from GoatCounter, a statistics service run from Ireland with servers in Finland and Germany. Like any web server, it receives your IP address, browser type and language. It uses them to work out an approximate location, your browser and your system, and to avoid counting you twice. According to its <a href="https://www.goatcounter.com/help/privacy">privacy policy</a> it does not store IP addresses, and the link between a visitor and a random ID is kept in memory for up to 8 hours. I only see totals. They are kept for as long as the game is online, unless I delete them sooner.</dd>
+<dt>Server logs, by GitHub</dt>
+<dd>The site is hosted on GitHub Pages. GitHub logs visitors' IP addresses for security, whether or not they have a GitHub account. I can't see those logs. GitHub is a US company, and its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a> explains how long it keeps data and how it handles transfers outside the EU.</dd>
+</dl>
+<p>That is all. Nothing is sold, used for advertising or combined with other data about you.</p>
+
+<h2>Legal basis</h2>
+<p>Where this involves personal data under the GDPR, such as your IP address, the basis is legitimate interest: knowing roughly how many people play, and keeping the site secure.</p>
+
+<h2>Turn off visit counting</h2>
+<p>You can opt out on this device. Your choice is remembered in local storage.</p>
+<p><button type="button" id="opt" aria-describedby="optmsg">Don't count my visits</button></p>
+<p id="optmsg" role="status">Visit counting is on.</p>
+
+<h2>Your rights</h2>
+<p>You can ask what personal data is held about you, ask for it to be corrected or deleted, and object to how it is used. The statistics are totals, so I usually can't tell which visit was yours. If you think your data is being handled wrongly, you can complain to the Swedish Authority for Privacy Protection, <a href="https://www.imy.se/en/">IMY</a>, or the authority in your own EU country.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Open an issue on the <a href="https://github.com/Ville2557/Jelly-Bloop/issues">Jelly Bloop GitHub page</a>. Issues are public, so please don't put private details in one.</p>
+
+<h2>Changes</h2>
+<p>If the site starts collecting anything new, this page will be updated first.</p>
+</main>
+</div>
+<script>
+const b = document.getElementById('opt'), m = document.getElementById('optmsg'), K = 'jellyBloopNoCount';
+function off() { try { return !!localStorage.getItem(K); } catch (e) { return false; } }
+function show() { b.textContent = off() ? 'Count my visits again' : "Don't count my visits"; m.textContent = off() ? 'Visit counting is off on this device.' : 'Visit counting is on.'; }
+b.addEventListener('click', () => {
+  try { off() ? localStorage.removeItem(K) : localStorage.setItem(K, '1'); show(); }
+  catch (e) { m.textContent = 'Your browser is blocking local storage, so this choice could not be saved.'; }
+});
+show();
+</script>
+</body>
+</html>

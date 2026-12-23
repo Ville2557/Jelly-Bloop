@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jelly Bloop</title>
-<script data-goatcounter="https://ville2557.goatcounter.com/count"
-        data-goatcounter-settings='{"allow_frame": true}'
-        async src="//gc.zgo.at/count.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<title>Play Jelly Bloop</title>
+<style>@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fredoka.woff2) format('woff2')}</style>
+<script>
+// Visit counter: loads one tiny image from GoatCounter. Sets no cookies and reads nothing about the device,
+// apart from the "don't count my visits" choice made on privacy.html.
+function countVisit(title) {
+  if (location.hostname !== 'ville2557.github.io') return;
+  try { if (localStorage.getItem('jellyBloopNoCount')) return; } catch (e) {}
+  const img = new Image(); img.referrerPolicy = 'no-referrer';
+  img.src = 'https://ville2557.goatcounter.com/count?p=' + encodeURIComponent(location.pathname) + '&t=' + encodeURIComponent(title) + '&rnd=' + Math.random().toString(36).slice(2, 7);
+}
+var onFirstPlay = () => countVisit('Jelly Bloop: started playing');   // a play counts when it starts, not when the page opens
+</script>
 <style>
 :root{--bg:#d4f0f5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#06202b}}
@@ -18,11 +24,14 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{height:100%;margin:0}
 body{background:var(--bg);overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
-canvas{display:block}
+canvas{display:block;outline:none}
+canvas:focus-visible{outline:3px solid #ebd296;outline-offset:-3px}
+#live,#t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="c" role="img" aria-label="Jelly Bloop game. Tap to bloop the jellyfish through the gaps in the coral."></canvas></div>
+<main id="wrap"><h1 id="t">Jelly Bloop</h1><canvas id="c" tabindex="0" role="application" aria-label="Jelly Bloop game. Tap or press Space to bloop the jellyfish through the gaps in the coral. Tab moves between buttons, Enter presses them, P pauses."></canvas></main>
+<div id="live" role="status" aria-live="polite"></div>
 <script>
 const cv = document.getElementById('c'), ctx = cv.getContext('2d'), wrap = document.getElementById('wrap');
 const W = 400, GRAVITY = 0.45, BLOOP = -7.5, SPEED = 3, GAP = 170, CW = 70, SPAWN = 1500;
@@ -156,13 +165,13 @@ function pill(x, y, msg) {
   ctx.font = '600 20px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(msg).width + 24;
-  rr(x, y, w, 32, 16, 'rgba(5,25,45,0.35)');
+  rr(x, y, w, 32, 16, 'rgba(5,25,45,0.65)');
   ctx.fillStyle = '#ffffff'; ctx.fillText(msg, x + 12, y + 17);
   return w;
 }
 function drawBtn() {
   const x = BTN.x, y = BTN.y;
-  ctx.fillStyle = 'rgba(5,25,45,0.35)'; ctx.beginPath(); ctx.arc(x, y, BTN.r, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(5,25,45,0.65)'; ctx.beginPath(); ctx.arc(x, y, BTN.r, 0, 7); ctx.fill();
   if (mode === 'day') {
     ctx.fillStyle = '#ffd95e'; ctx.strokeStyle = '#ffd95e'; ctx.lineWidth = 2; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
@@ -188,7 +197,7 @@ function hud() {
   pill(12 + bw + tw + 16, 14, 'Lv ' + (lvl().t + 1));
   
   drawBtn();
-  hits.push({x: BTN.x - 22, y: BTN.y - 26, w: 44, h: 52, fn: toggleMode});
+  hits.push({x: BTN.x - 22, y: BTN.y - 26, w: 44, h: 52, fn: toggleMode, label: mode === 'day' ? 'Switch to night' : 'Switch to day'});
   drawPauseBtn();
   drawAuto();
   drawSwitch();
@@ -350,21 +359,22 @@ function small(msg, x, y, align) {
   ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(msg, x, y);
 }
-function btn(x, y, w, h, label, fn, on = true) {
-  rr(x, y, w, h, 14, on ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)');
+function btn(x, y, w, h, label, fn, on = true, aria = label) {
+  rr(x, y, w, h, 14, !menu ? 'rgba(5,25,45,0.65)' : on ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)');
   ctx.font = '600 22px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.4)';
   ctx.fillText(label, x + w / 2, y + h / 2 + 1);
-  if (on) hits.push({x, y, w, h, fn});
+  if (on) hits.push({x, y, w, h, fn, label: aria});
 }
 function panel(x, y, w, h, title) {
+  viewTitle = title;
   ctx.fillStyle = 'rgba(2,12,30,0.55)'; ctx.fillRect(0, 0, W, H);
   rr(x, y, w, h, 22, 'rgba(12,38,70,0.94)');
   ctx.font = '600 30px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff'; ctx.fillText(title, W / 2, y + 34);
-  hits.push({x: 0, y: 0, w: W, h: H, fn: () => {}});   // swallow taps behind the menu
+  hits.push({x: 0, y: 0, w: W, h: H, fn: () => {}, block: true});   // swallow taps behind the menu
 }
 function pauseMenu(now) {
   const pw = 300, ph = 440, px = (W - pw) / 2, py = (H - ph) / 2, bx = px + 20, bw = pw - 40;
@@ -383,14 +393,14 @@ function savesScreen() {
   small('Checkpoints: start from tube', px + 20, py + 70, 'left');
   const keys = Object.keys(cps).map(Number).sort((a, b) => a - b).slice(-12);
   if (!keys.length) small('Reach tube ' + LEVEL + ' to unlock one', W / 2, py + 106);
-  keys.forEach((k, i) => btn(px + 20 + (i % 4) * 80, py + 86 + Math.floor(i / 4) * 44, 72, 36, String(k), () => loadRun(k, cps[k])));
+  keys.forEach((k, i) => btn(px + 20 + (i % 4) * 80, py + 86 + Math.floor(i / 4) * 44, 72, 36, String(k), () => loadRun(k, cps[k]), true, 'Start from tube ' + k));
   small('Your saves', px + 20, py + 232, 'left');
   if (!saves.length) small('Pause during a run to save', W / 2, py + 268);
   saves.forEach((s, i) => {
     const ry = py + 248 + i * 50;
     saveRow(px + 20, ry, pw - 128, 44, s);
-    btn(px + pw - 102, ry, 38, 44, 'Aa', () => startRename(i));
-    btn(px + pw - 58, ry, 38, 44, 'x', () => { saves.splice(i, 1); persist(); });
+    btn(px + pw - 102, ry, 38, 44, 'Aa', () => startRename(i), true, 'Rename ' + (s.name || 'save'));
+    btn(px + pw - 58, ry, 38, 44, 'x', () => { saves.splice(i, 1); persist(); }, true, 'Delete ' + (s.name || 'save'));
   });
   btn(px + 20, py + ph - 54, pw - 40, 40, 'Back', () => { menu = 'pause'; });
 }
@@ -403,14 +413,14 @@ function drawSwitch() {   // iOS-style slider that hides the HUD
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 15 + swPos * 20 + 0.5, y + 16.5, 13, 0, 7); ctx.fill();
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + 15 + swPos * 20, y + 15, 13, 0, 7); ctx.fill();
   ctx.globalAlpha = 1;
-  small('HUD', x - 8, y + 16, 'right');
-  hits.push({x: x - 44, y: y - 8, w: w + 50, h: h + 16, fn: () => { hudOff = !hudOff; }});
+  rr(x - 47, y, 42, 30, 15, 'rgba(5,25,45,0.65)'); tx('HUD', x - 26, y + 16, 15, '#ffffff');
+  hits.push({x: x - 44, y: y - 8, w: w + 50, h: h + 16, fn: () => { hudOff = !hudOff; }, label: hudOff ? 'Show on-screen info' : 'Hide on-screen info'});
 }
 function drawPauseBtn() {
   const x = W - 76, y = 30;
-  ctx.fillStyle = 'rgba(5,25,45,0.35)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(5,25,45,0.65)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill();
   rr(x - 7, y - 8, 5, 16, 2, '#ffffff'); rr(x + 2, y - 8, 5, 16, 2, '#ffffff');
-  hits.push({x: x - 22, y: y - 26, w: 44, h: 52, fn: openMenu});
+  hits.push({x: x - 22, y: y - 26, w: 44, h: 52, fn: openMenu, label: 'Pause'});
 }
 function overlays() {
   if (state === 'ready' && !menu) {
@@ -446,13 +456,13 @@ function drawAuto() {
   const msg = 'Auto: ' + (auto ? 'on' : 'off');
   ctx.font = '600 20px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   const w = ctx.measureText(msg).width + 24, x = W - 12 - w, y = 100;
-  rr(x, y, w, 32, 16, auto ? '#34c759' : 'rgba(5,25,45,0.35)');
+  rr(x, y, w, 32, 16, auto ? '#15803d' : 'rgba(5,25,45,0.65)');
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff'; ctx.fillText(msg, x + 12, y + 17);
-  hits.push({x: x - 6, y: y - 4, w: w + 12, h: 40, fn: () => { auto = !auto; }});
+  hits.push({x: x - 6, y: y - 4, w: w + 12, h: 40, fn: () => { auto = !auto; }, label: 'Auto-play: ' + (auto ? 'on' : 'off')});
 }
 
 // ---- item shop and locker (cosmetics only, bought with gold) ----
-const PRICE = [40, 120, 300, 800], RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'], RCOL = ['#e0a35c', '#cfd9e6', '#8f7bff', '#ffd23f'];
+const PRICE = [40, 120, 300, 800], RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'], RCOL = ['#e0a35c', '#cfd9e6', '#b3a4ff', '#ffd23f'];
 const SKIN = {
   classic: {name: 'Classic Pink', r: 0, free: 1, b: '#ff78be', t: '#ffa0d7', h: '#ffc3e4', g: '255,120,200'},
   mint: {name: 'Mint', r: 0, b: '#4fdcae', t: '#8cf0cd', h: '#c5fbe9', g: '90,230,180'},
@@ -499,7 +509,7 @@ function buy(it) {
   if (isOwned(it) || gold < it.price) return;
   gold -= it.price; own[it.key] = 1;
   try { localStorage.setItem('jellyBloopGold', gold); } catch (e) {}
-  saveLocker(); buySound(); flash = {t: performance.now(), msg: 'Purchased!'};
+  saveLocker(); buySound(); flash = {t: performance.now(), msg: 'Purchased!'}; say(it.name + ' purchased. ' + gold + ' gold left.');
 }
 function equip(it) {
   eq[it.cat] = eq[it.cat] === it.id ? DEFAULT[it.cat] : it.id;
@@ -615,12 +625,12 @@ function tx(msg, x, y, size, col, align) {
 function chip(x, y, w, h, label, on, fn) {
   rr(x, y, w, h, 12, on ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.12)');
   tx(label, x + w / 2, y + h / 2 + 1, 15, on ? '#ffffff' : 'rgba(255,255,255,0.7)');
-  hits.push({x, y, w, h, fn});
+  hits.push({x, y, w, h, fn, label: label + (on ? ', selected' : '')});
 }
 function pbtn(cx, cy, label, fn) {   // small page arrow with a 44px tap area
   rr(cx - 18, cy - 14, 36, 28, 10, 'rgba(255,255,255,0.22)');
   tx(label, cx, cy + 1, 18, '#ffffff');
-  hits.push({x: cx - 22, y: cy - 22, w: 44, h: 44, fn});
+  hits.push({x: cx - 22, y: cy - 22, w: 44, h: 44, fn, label: label === '>' ? 'Next page' : 'Previous page'});
 }
 function pager(total, per, page, rx, cy, set) {
   const pages = Math.ceil(total / per);
@@ -637,8 +647,8 @@ function card(x, y, w, h, it, now, fresh) {
   icon(it, x + w / 2, y + h * (h > 100 ? 0.4 : 0.34), now, sc);
   tx(it.name, x + w / 2, y + h - 28, 13, '#ffffff');
   tx(owned ? 'Owned' : it.price + ' gold', x + w / 2, y + h - 12, 13, owned ? '#9dffb0' : '#ffe27a');
-  if (fresh && !owned && !seen[it.key]) { rr(x + 6, y + 6, 36, 18, 9, '#34c759'); tx('NEW', x + 24, y + 16, 12, '#ffffff'); }
-  hits.push({x, y, w, h, fn: () => openItem(it)});
+  if (fresh && !owned && !seen[it.key]) { rr(x + 6, y + 6, 36, 18, 9, '#15803d'); tx('NEW', x + 24, y + 16, 12, '#ffffff'); }
+  hits.push({x, y, w, h, fn: () => openItem(it), label: it.name + ', ' + RARITY[it.r] + ', ' + (owned ? 'owned' : it.price + ' gold')});
 }
 function cell(x, y, w, h, it, now) {
   const on = eq[it.cat] === it.id;
@@ -647,7 +657,7 @@ function cell(x, y, w, h, it, now) {
   icon(it, x + w / 2, y + h * 0.34, now, 0.75);
   tx(it.name, x + w / 2, y + h - 26, 13, '#ffffff');
   tx(on ? 'Equipped' : 'Tap to equip', x + w / 2, y + h - 11, 12, on ? '#9dffb0' : 'rgba(255,255,255,0.55)');
-  hits.push({x, y, w, h, fn: () => equip(it)});
+  hits.push({x, y, w, h, fn: () => equip(it), label: it.name + (on ? ', equipped' : ', not equipped')});
 }
 function shopScreen() {
   const now = performance.now(), pw = 360, ph = 470, px = (W - pw) / 2, py = Math.max(8, (H - ph) / 2);
@@ -684,7 +694,7 @@ function itemScreen() {
   panel(px, py, pw, ph, it.name);
   tx(RARITY[it.r] + '  \u00b7  ' + CATS.find(c => c[0] === it.cat)[1].replace(/s$/, ''), W / 2, py + 66, 16, RCOL[it.r]);
   drawPreview(Object.assign({}, eq, {[it.cat]: it.id}), px + 20, py + 84, pw - 40, 190, now, 2.2);
-  if (it.cat === 'sound') { hits.push({x: px + 20, y: py + 84, w: pw - 40, h: 190, fn: () => playBloop(it.id)}); tx('Tap the preview to listen', W / 2, py + 288, 14, 'rgba(255,255,255,0.7)'); }
+  if (it.cat === 'sound') { hits.push({x: px + 20, y: py + 84, w: pw - 40, h: 190, fn: () => playBloop(it.id), label: 'Listen to ' + it.name}); tx('Tap the preview to listen', W / 2, py + 288, 14, 'rgba(255,255,255,0.7)'); }
   if (now - flash.t < 1600) text(flash.msg, py + 130, 30);
   if (owned) btn(px + 20, py + 330, pw - 40, 50, eq[it.cat] === it.id ? 'Unequip' : 'Equip', () => equip(it));
   else {
@@ -783,7 +793,7 @@ function startRename(i) {
 function endRename(ok) {
   const v = ren.value.trim();
   if (ok && saves[renIdx] && v) { saves[renIdx].name = v.slice(0, 24); persist(); }
-  ren.style.display = 'none'; ren.blur(); renIdx = -1; menu = 'saves';
+  ren.style.display = 'none'; ren.blur(); if (kb) cv.focus(); renIdx = -1; menu = 'saves';
 }
 function renameScreen() {
   const pw = 320, ph = 250, px = (W - pw) / 2, py = (H - ph) / 2;
@@ -802,7 +812,7 @@ function saveRow(x, y, w, h, s) {
   rr(x, y, w, h, 14, 'rgba(255,255,255,0.22)');
   tx(clip(s.name || ('Tube ' + s.score), w - 24), x + 12, y + 15, 16, '#ffffff', 'left');
   tx('Tube ' + s.score + '  \u00b7  ' + fmt(s.elapsed), x + 12, y + 33, 12, 'rgba(255,255,255,0.7)', 'left');
-  hits.push({x, y, w, h, fn: () => loadRun(s.score, s.elapsed)});
+  hits.push({x, y, w, h, fn: () => loadRun(s.score, s.elapsed), label: 'Load ' + (s.name || 'save') + ', tube ' + s.score});
 }
 
 // ---- the jellyfish: bell with a wavy skirt, tentacles, and a face (big eyes that look where it is going, blush, smile) ----
@@ -865,6 +875,34 @@ function drawJelly(x, y, now, skinId, hatId, s, look, mood) {   // used by the g
   ctx.restore();
 }
 
+// ---- keyboard and screen reader access: Tab or arrows move between buttons, Enter presses, Escape closes menus ----
+const live = document.getElementById('live');
+let focusI = -1, kb = false, lastView = '', lastLabel = '', viewTitle = '';
+function say(t) { if (live) live.textContent = live.textContent === t ? t + '\u00a0' : t; }
+function targets() { let from = 0; hits.forEach((h, i) => { if (h.block) from = i + 1; }); return hits.slice(from); }
+function step(d) {   // returns false when focus should leave the game (never trapped outside a menu)
+  const t = targets(); let n = focusI < 0 && d < 0 ? (menu ? t.length - 1 : -1) : focusI + d;
+  if (menu && t.length) n = (n + t.length) % t.length;
+  if (n < 0 || n >= t.length) { focusI = -1; return false; }
+  focusI = n; lastLabel = t[n].label; say(lastLabel); return true;
+}
+function act() { const h = targets()[focusI]; if (!h) return false; h.fn(); return true; }
+function keys() {   // runs after each frame: announce new screens and draw the focus ring
+  const view = (menu || '') + '|' + state;
+  if (view !== lastView) {
+    lastView = view; focusI = -1;
+    if (menu) { const t = targets(); if (kb && menu !== 'rename' && t.length) { focusI = 0; lastLabel = t[0].label; } say(viewTitle + (focusI === 0 ? '. ' + lastLabel : '')); }
+    else if (state === 'over') say('Game over. Score ' + score + ', best ' + best + '.');
+    else if (state === 'ready') say(score ? 'Ready at tube ' + score : 'Ready to play');
+  }
+  if (!kb || focusI < 0) return;
+  const t = targets(); if (!t.length) { focusI = -1; return; }
+  focusI = Math.min(focusI, t.length - 1);
+  const h = t[focusI]; if (h.label !== lastLabel) { lastLabel = h.label; say(lastLabel); }
+  ctx.lineJoin = 'round'; ctx.strokeStyle = '#04162a'; ctx.lineWidth = 7; ctx.strokeRect(h.x, h.y, h.w, h.h);
+  ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.strokeRect(h.x, h.y, h.w, h.h);
+}
+
 function newCoral() {
   const L = lvl(), gap = L.gap, mid = (FLOOR - gap) / 2;
   const lo0 = Math.max(70, mid - 125), hi0 = Math.min(FLOOR - gap - 70, mid + 125), reach = (L.space / L.speed) * 3.2;   // keep the next gap reachable as the game speeds up
@@ -882,12 +920,13 @@ function parts(c) {
 function press() {
   if (menu) return;
   const now = performance.now();
-  if (state === 'ready') { state = 'playing'; lastSpawn = now; jelly.vel = BLOOP; bloopSound(); }
+  if (state === 'ready') { if (typeof onFirstPlay === 'function') { onFirstPlay(); onFirstPlay = null; } state = 'playing'; lastSpawn = now; jelly.vel = BLOOP; bloopSound(); }
   else if (state === 'playing') { jelly.vel = BLOOP; bloopSound(); }
   else if (now - overAt > 500) reset();
 }
 addEventListener('pointerdown', e => {
   if (e.target && e.target.id === 'ren') return;
+  kb = false; focusI = -1;
   e.preventDefault();
   const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) * W / r.width, ly = (e.clientY - r.top) * H / r.height;
   for (let i = hits.length - 1; i >= 0; i--) {
@@ -897,10 +936,14 @@ addEventListener('pointerdown', e => {
   press();
 });
 addEventListener('keydown', e => {
-  if (e.target && e.target.id === 'ren') { if (e.key === 'Enter') endRename(true); else if (e.key === 'Escape') endRename(false); return; }
+  if (e.target && e.target.id === 'ren') { if (e.key === 'Enter') endRename(true); else if (e.key === 'Escape') endRename(false); else if (e.key === 'Tab') { e.preventDefault(); kb = true; cv.focus(); step(1); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Tab') { kb = true; if (step(e.shiftKey ? -1 : 1)) { e.preventDefault(); cv.focus({preventScroll: true}); } return; }
+  if (menu && e.code.startsWith('Arrow')) { e.preventDefault(); kb = true; step(e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1); return; }
+  if (e.key === 'Enter' || (e.code === 'Space' && focusI >= 0 && (menu || state !== 'playing'))) { e.preventDefault(); if (!e.repeat) { kb = true; if (!act()) press(); } return; }
   if (e.code === 'KeyN') toggleMode();
   if (e.code === 'KeyP' || e.code === 'Escape') { if (menu) closeMenu(); else openMenu(); }
-  if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); press(); }
+  if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); kb = true; press(); }
 });
 
 function update(dt, now) {
@@ -948,7 +991,7 @@ function rr(x, y, w, h, r, fill) {
 function text(msg, y, size) {
   ctx.font = '600 ' + size + 'px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#0f2d4b'; ctx.fillText(msg, W / 2 + 2, y + 2);
+  ctx.strokeStyle = '#0a2440'; ctx.lineWidth = Math.max(4, size / 8); ctx.lineJoin = 'round'; ctx.strokeText(msg, W / 2, y + 1);
   ctx.fillStyle = '#ffffff'; ctx.fillText(msg, W / 2, y);
 }
 
@@ -997,9 +1040,9 @@ function draw(now) {
   if (state === 'playing') {
     if (!hudOff) text(score, 94, 64);
   } else if (state === 'ready') {
-    text(score ? 'Tube ' + score : 'Jelly Bloop', H / 4, 56); text(score ? 'Tap to continue!' : 'Tap to bloop!', H * 0.68, 28);
+    text(score ? 'Tube ' + score : 'Jelly Bloop', H / 4, 56); text(score ? (kb ? 'Press Space to continue!' : 'Tap to continue!') : kb ? 'Press Space to bloop!' : 'Tap to bloop!', H * 0.68, 28);
   } else {
-    text('Game over', H / 3, 56); text('Score: ' + score + '  ·  Best: ' + best, H / 3 + 60, 28); text('Time: ' + Math.floor(elapsed / 1000) + 's  ·  Gold: +' + runGold, H / 3 + 96, 28); text(runCp ? 'Tap anywhere to start over' : 'Tap to retry', H / 3 + 140, 28);
+    text('Game over', H / 3, 56); text('Score: ' + score + '  ·  Best: ' + best, H / 3 + 60, 28); text('Time: ' + Math.floor(elapsed / 1000) + 's  ·  Gold: +' + runGold, H / 3 + 96, 28); text(kb ? (runCp ? 'Press Space to start over' : 'Press Space to retry') : runCp ? 'Tap anywhere to start over' : 'Tap to retry', H / 3 + 140, 28);
   }
 }
 
@@ -1009,7 +1052,7 @@ function loop() {
   last = now;
   if (now - lastSave > 4000) { saveAll(); lastSave = now; }
   if (!menu) update(dt, now);
-  draw(now); hud();
+  draw(now); hud(); keys();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -4,20 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jelly Bloop: a tap-to-bloop ocean game</title>
-<script data-goatcounter="https://ville2557.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
 <meta name="description" content="Bloop a jellyfish through the coral, collect coins, level up and dress it up in the shop. Free in your browser, on phones and computers.">
 <meta property="og:title" content="Jelly Bloop">
 <meta property="og:description" content="Bloop a jellyfish through the coral, collect coins and level up. Free in your browser.">
 <meta name="theme-color" content="#06233f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AA%BC%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fredoka.woff2) format('woff2')}
 :root{--deep:#06233f;--lagoon:#46bedc;--jelly:#ff78be;--foam:#eaf8fb;--mist:#9cc9d8;--sand:#ebd296;--ink:#04162a}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;min-height:100vh;font-family:Fredoka,ui-rounded,system-ui,sans-serif;font-size:18px;line-height:1.6;color:var(--foam);background:linear-gradient(180deg,#0b3a63 0,#06233f 40%,#041a30 100%)}
 a{color:inherit}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
@@ -42,8 +38,11 @@ kbd{padding:1px 9px;border-radius:8px;border:2px solid rgba(234,248,251,.4);font
 .coin{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;font-weight:700;font-size:1rem;color:var(--ink);border:3px solid;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
 .c1{background:#e0a35c;border-color:#a86b2c}
 .c2{background:#cfd9e6;border-color:#8fa0b5}
-.c5{background:#8f7bff;border-color:#5a45d6;color:#fff}
+.c5{background:#b3a4ff;border-color:#5a45d6}
 .c10{background:#ffd23f;border-color:#ff9f1c;box-shadow:0 0 14px rgba(255,210,63,.7),inset 0 0 0 3px rgba(255,255,255,.35)}
+footer p{margin:0 0 8px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:14px}
+footer nav a{display:inline-block;padding:10px 0;color:var(--foam)}
 footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1rem;color:var(--mist)}
 @media (max-width:860px){
   .hero{padding-top:36px}
@@ -59,7 +58,7 @@ footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1
       <svg class="jelly" viewBox="0 0 80 100" role="img" aria-label="A smiling pink jellyfish">
         <g stroke="#ffa0d7" stroke-width="4.5" stroke-linecap="round" fill="none"><path d="M20 58q-5 10 0 20"/><path d="M30 60q5 14 0 28"/><path d="M40 60q-5 16 0 34"/><path d="M50 60q5 14 0 28"/><path d="M60 58q-5 10 0 20"/></g>
         <path d="M10 56A30 32 0 0 1 70 56Q62 72 55 58Q47 72 40 58Q33 72 25 58Q17 72 10 56Z" fill="#ff78be"/>
-        <ellipse cx="27" cy="23" rx="8" ry="4" fill="#fff" opacity=".5" transform="rotate(-30 27 23)"/>
+        <ellipse cx="25" cy="33" rx="6" ry="3" fill="#fff" opacity=".5" transform="rotate(-38 25 33)"/>
         <ellipse cx="29" cy="40" rx="7" ry="8" fill="#fff"/><ellipse cx="51" cy="40" rx="7" ry="8" fill="#fff"/>
         <circle cx="30" cy="41" r="4.5" fill="#2d1946"/><circle cx="52" cy="41" r="4.5" fill="#2d1946"/>
         <circle cx="28.5" cy="38.5" r="1.7" fill="#fff"/><circle cx="50.5" cy="38.5" r="1.7" fill="#fff"/>
@@ -82,7 +81,7 @@ footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1
       <div>
         <p>Tap, click or press Space to bloop upward. Let go and you sink. Slip through the gaps between the coral without touching anything.</p>
         <p>Some gaps hold a coin. Grab it and it turns into gold:</p>
-        <ul class="coins">
+        <ul class="coins" aria-label="Coin values in gold">
           <li><span class="coin c1">1</span>Bronze</li>
           <li><span class="coin c2">2</span>Silver</li>
           <li><span class="coin c5">5</span>Purple</li>
@@ -104,8 +103,8 @@ footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1
     <div class="wrap">
       <h2>Spend your gold</h2>
       <div>
-        <p>The shop has a fresh featured row every day at midnight, plus basics that are always on sale. Buy skins, trails, hats, tube colors and bloop sounds, then equip them from your locker.</p>
-        <p>It is all about style, so nobody gets an unfair edge.</p>
+        <p>The shop has a fresh featured row every day at midnight, plus basics that are always there. Get skins, trails, hats, tube colors and bloop sounds, then equip them from your locker.</p>
+        <p>You earn gold by playing. It can't be bought with real money, and nothing in the shop makes the game easier.</p>
       </div>
     </div>
   </section>
@@ -114,8 +113,8 @@ footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1
       <h2>Good to know</h2>
       <div>
         <p>Pause the game to save it, rename your saves and pick up where you left off. You can switch between day and night, and hide the on-screen info with the slider.</p>
-        <p>On a computer, click the game once, then use <kbd>Space</kbd> to bloop, <kbd>P</kbd> to pause and <kbd>N</kbd> for day and night.</p>
-        <p>Your progress is saved in this browser on this device. Clearing your site data erases it.</p>
+        <p>On a computer, click the game once, then use <kbd>Space</kbd> to bloop, <kbd>P</kbd> to pause and <kbd>N</kbd> for day and night. No mouse needed: <kbd>Tab</kbd> moves between buttons, <kbd>Enter</kbd> presses them and <kbd>Esc</kbd> closes a menu.</p>
+        <p>Your progress is saved in this browser on this device. Clearing your site data erases it. There are no accounts, ads or cookies; the <a href="privacy.html">privacy page</a> has the details.</p>
       </div>
     </div>
   </section>
@@ -128,7 +127,21 @@ footer{padding:36px 0 64px;border-top:2px solid rgba(70,190,220,.18);font-size:1
 </main>
 
 <footer>
-  <div class="wrap">Jelly Bloop is an original game made with Claude.</div>
+  <div class="wrap">
+    <nav aria-label="Legal and contact"><a href="privacy.html">Privacy and cookies</a><a href="terms.html">Terms</a><a href="privacy.html#contact">Contact</a></nav>
+    <p>Jelly Bloop is a free hobby game made with Claude, an AI by Anthropic. Anthropic does not run or endorse it.</p>
+  </div>
 </footer>
+<script>
+// Visit counter: loads one tiny image from GoatCounter. Sets no cookies and reads nothing about the device,
+// apart from the "don't count my visits" choice made on privacy.html.
+function countVisit(title) {
+  if (location.hostname !== 'ville2557.github.io') return;
+  try { if (localStorage.getItem('jellyBloopNoCount')) return; } catch (e) {}
+  const img = new Image(); img.referrerPolicy = 'no-referrer';
+  img.src = 'https://ville2557.goatcounter.com/count?p=' + encodeURIComponent(location.pathname) + '&t=' + encodeURIComponent(title) + '&rnd=' + Math.random().toString(36).slice(2, 7);
+}
+countVisit(document.title);
+</script>
 </body>
 </html>
