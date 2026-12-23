@@ -14,6 +14,7 @@ function countVisit(title) {
   const img = new Image(); img.referrerPolicy = 'no-referrer';
   img.src = 'https://ville2557.goatcounter.com/count?p=' + encodeURIComponent(location.pathname) + '&t=' + encodeURIComponent(title) + '&rnd=' + Math.random().toString(36).slice(2, 7);
 }
+var jellySite = true;   // tells the game it runs on the website
 var onFirstPlay = () => countVisit('Jelly Bloop: started playing');   // a play counts when it starts, not when the page opens
 </script>
 <style>
@@ -52,10 +53,10 @@ if (document.fonts) document.fonts.load('600 40px Fredoka').catch(() => {});
 let best = 0;
 try { best = +localStorage.getItem('jellyBloopBest') || 0; } catch (e) {}
 
-let state, score, jelly, corals, elapsed = 0, runGold = 0, runCp = 0, pops = [], sparks = [], lastTop = 0, lastSpawn = 0, overAt = 0, last = performance.now();
+let state, score, jelly, corals, elapsed = 0, runGold = 0, runXP = 0, runCp = 0, pops = [], sparks = [], lastTop = 0, lastSpawn = 0, overAt = 0, last = performance.now();
 const bubbles = Array.from({length: 25}, () => ({x: Math.random() * W, y: Math.random() * H, r: 2 + Math.random() * 4, v: 0.3 + Math.random() * 0.9}));
 
-function reset() { state = 'ready'; score = 0; elapsed = 0; runGold = 0; runCp = 0; lastTop = (FLOOR - GAP) / 2; corals = []; jelly = {x: 100, y: H / 2, vel: 0}; }
+function reset() { state = 'ready'; score = 0; elapsed = 0; runGold = 0; runXP = 0; runCp = 0; lastTop = (FLOOR - GAP) / 2; corals = []; jelly = {x: 100, y: H / 2, vel: 0}; }
 reset();
 
 // ---- sound (synthesized with Web Audio, no files needed) ----
@@ -161,8 +162,8 @@ function spiral(d) {
   for (let a = 0; a < 11; a += 0.4) { const r = 1 + a * 0.7; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
   ctx.stroke();
 }
-function pill(x, y, msg) {
-  ctx.font = '600 20px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
+function pill(x, y, msg, size = 20) {
+  ctx.font = '600 ' + size + 'px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(msg).width + 24;
   rr(x, y, w, 32, 16, 'rgba(5,25,45,0.65)');
@@ -191,11 +192,13 @@ function hud() {
   hits = [];
   if (hudOff) { drawSwitch(); overlays(); return; }
   drawFx();
+  const row = ['Best: ' + best, Math.floor(elapsed / 1000) + 's', 'Zone ' + (lvl().t + 1)];
+  ctx.font = '600 20px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
+  const size = Math.min(20, 20 * 198 / row.reduce((sum, m) => sum + ctx.measureText(m).width, 0));   // shrink the top row a little when the numbers get long
+  row.reduce((x, m) => x + pill(x, 14, m, size) + 8, 12);
   pill(12, 52, 'Gold: ' + gold);
-  const bw = pill(12, 14, 'Best: ' + best);
-  const tw = pill(12 + bw + 8, 14, Math.floor(elapsed / 1000) + 's');
-  pill(12 + bw + tw + 16, 14, 'Lv ' + (lvl().t + 1));
-  
+  levelPill(12, 90);
+  drawToast();
   drawBtn();
   hits.push({x: BTN.x - 22, y: BTN.y - 26, w: 44, h: 52, fn: toggleMode, label: mode === 'day' ? 'Switch to night' : 'Switch to day'});
   drawPauseBtn();
@@ -221,7 +224,7 @@ let gold = 0;
 try { gold = +localStorage.getItem('jellyBloopGold') || 0; } catch (e) {}
 
 function collect(c, o) {
-  o.got = true; gold += o.k.gold; runGold += o.k.gold;
+  o.got = true; gold += o.k.gold; runGold += o.k.gold; addXP(XP_COIN * o.k.gold);
   try { localStorage.setItem('jellyBloopGold', gold); } catch (e) {}
   coinSound(o.k.name); dbSave(true);
   const x = c.x + o.dx;
@@ -305,12 +308,13 @@ function drawFx() {
 
 // ---- difficulty and goal ----
 const GOAL = 500, LEVEL = 50;   // tubes to reach for the bonus (for now)
-function lvl() {    // every LEVEL (50) tubes = one level; level 1 is the default, level 2 is 12.5% faster with 12.5% tighter gaps, then 15%, 17.5%... (+2.5% more each level)
+function lvl() {    // every LEVEL (50) tubes = one zone (called a zone on screen, because levels are what players earn with XP); zone 1 is the default, zone 2 is 12.5% faster with 12.5% tighter gaps, then 15%, 17.5%... (+2.5% more each zone)
   const t = Math.floor(score / LEVEL), d = t ? 0.125 + 0.025 * (t - 1) : 0;
   return {t, speed: Math.min(SPEED * (1 + d), SPEED * 1.9), gap: Math.max(GAP * (1 - d), 100), space: Math.max(210, 270 - 100 * d)};
 }
 function onScore() {
-  if (score % LEVEL === 0) pops.push({x: W / 2, y: H / 2 - 70, msg: 'Level ' + (score / LEVEL + 1), col: '#ffffff', big: true, t: -400});
+  addXP(XP_TUBE);
+  if (score % LEVEL === 0) pops.push({x: W / 2, y: H / 2 - 70, msg: 'Zone ' + (score / LEVEL + 1), col: '#ffffff', big: true, t: -400});
   if (score % LEVEL === 0) checkpoint();
   if (score === GOAL) reachGoal();
 }
@@ -359,9 +363,9 @@ function small(msg, x, y, align) {
   ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(msg, x, y);
 }
-function btn(x, y, w, h, label, fn, on = true, aria = label) {
+function btn(x, y, w, h, label, fn, on = true, aria = label, size = 22) {
   rr(x, y, w, h, 14, !menu ? 'rgba(5,25,45,0.65)' : on ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)');
-  ctx.font = '600 22px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
+  ctx.font = '600 ' + size + 'px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.4)';
   ctx.fillText(label, x + w / 2, y + h / 2 + 1);
@@ -377,15 +381,16 @@ function panel(x, y, w, h, title) {
   hits.push({x: 0, y: 0, w: W, h: H, fn: () => {}, block: true});   // swallow taps behind the menu
 }
 function pauseMenu(now) {
-  const pw = 300, ph = 440, px = (W - pw) / 2, py = (H - ph) / 2, bx = px + 20, bw = pw - 40;
+  const pw = 300, ph = 498, px = (W - pw) / 2, py = (H - ph) / 2, bx = px + 20, bw = pw - 40;
   panel(px, py, pw, ph, 'Paused');
   btn(bx, py + 74, bw, 50, 'Resume', closeMenu);
   btn(bx, py + 132, bw, 50, now - saveFlash < 1500 ? 'Saved!' : 'Save game', saveGame, state !== 'over' && score > 0);
   btn(bx, py + 190, bw, 50, 'Saved games', () => { menu = 'saves'; });
-  btn(bx, py + 248, bw, 50, 'Item Shop', () => openShop('pause'));
-  btn(bx, py + 306, bw, 50, 'Locker', () => openLocker('pause'));
-  tx('Gold: ' + gold, W / 2, py + 382, 16, 'rgba(255,255,255,0.8)');
-  if (state === 'over' || score === 0) small(state === 'over' ? 'Start a new run to save again' : 'Pass a tube first to save', W / 2, py + 412);
+  passBtn(bx, py + 248, bw, 50, 'pause');
+  btn(bx, py + 306, bw, 50, 'Item Shop', () => openShop('pause'));
+  btn(bx, py + 364, bw, 50, 'Locker', () => openLocker('pause'));
+  tx('Level ' + level() + '  \u00b7  Gold: ' + gold, W / 2, py + 440, 16, 'rgba(255,255,255,0.8)');
+  if (state === 'over' || score === 0) small(state === 'over' ? 'Start a new run to save again' : 'Pass a tube first to save', W / 2, py + 470);
 }
 function savesScreen() {
   const pw = 350, ph = 566, px = (W - pw) / 2, py = Math.max(8, (H - ph) / 2);
@@ -427,11 +432,13 @@ function overlays() {
     const by = H * 0.68 + 34;
     btn(W / 2 - 135, by, 130, 46, 'Shop', () => openShop(null));
     btn(W / 2 + 5, by, 130, 46, 'Locker', () => openLocker(null));
+    passBtn(W / 2 - 135, by + 54, 270, 46, null);
   }
   if (state === 'over' && !menu) {
-    const y0 = H / 3 + 176;
-    if (runCp) btn(W / 2 - 140, y0, 280, 46, 'Retry from tube ' + runCp, retryCp);
-    btn(W / 2 - 140, y0 + (runCp ? 58 : 0), 280, 46, 'Saved games', () => { menu = 'saves'; });
+    const y0 = H / 3 + 224, y1 = y0 + (runCp ? 54 : 0);
+    if (runCp) btn(W / 2 - 145, y0, 290, 46, 'Retry from tube ' + runCp, retryCp);
+    btn(W / 2 - 145, y1, 141, 46, 'Saved games', () => { menu = 'saves'; }, true, 'Saved games', 18);
+    passBtn(W / 2 + 4, y1, 141, 46, null, 18);
   }
   if (menu === 'pause') pauseMenu(performance.now());
   else if (menu === 'saves') savesScreen();
@@ -439,6 +446,8 @@ function overlays() {
   else if (menu === 'locker') lockerScreen();
   else if (menu === 'item') itemScreen();
   else if (menu === 'rename') renameScreen();
+  else if (menu === 'pass') passScreen();
+  else if (menu === 'track') trackScreen();
 }
 
 // ---- auto-play bot (it plays like you: earns gold, best score, checkpoints and saves; it never uses the shop) ----
@@ -470,18 +479,24 @@ const SKIN = {
   lilac: {name: 'Lilac Dots', r: 1, b: '#a58cff', t: '#c8b9ff', h: '#e2d9ff', g: '165,140,255', pat: 'dots'},
   aqua: {name: 'Aqua Glow', r: 2, b: '#3fd0f5', t: '#8ae6ff', h: '#c9f6ff', g: '80,220,255', glow: 1},
   galaxy: {name: 'Galaxy', r: 3, b: '#3a2a8c', t: '#7a5cf0', h: '#8f7bff', g: '150,110,255', glow: 1, pat: 'stars', i: '#1b1250'},
-  prism: {name: 'Rainbow Jelly', r: 3, b: '#ff78be', t: '#ffa0d7', h: '#ffc3e4', g: '255,255,255', glow: 1, rainbow: 1}
+  prism: {name: 'Rainbow Jelly', r: 3, b: '#ff78be', t: '#ffa0d7', h: '#ffc3e4', g: '255,255,255', glow: 1, rainbow: 1},
+  peach: {name: 'Peach', r: 0, pass: 1, b: '#ff9a76', t: '#ffc4a8', h: '#ffe3d3', g: '255,160,125'},
+  ember: {name: 'Ember', r: 2, pass: 1, b: '#ff5a36', t: '#ffb04d', h: '#ffd98a', g: '255,130,50', glow: 1, pat: 'stars', pc: '#ffe98a'},
+  pearl: {name: 'Pearl', r: 2, pass: 1, b: '#ddd6f2', t: '#f4efff', h: '#ffffff', g: '225,215,255', glow: 1, pat: 'sheen'},
+  abyss: {name: 'Abyss', r: 3, pass: 1, b: '#123a6b', t: '#3fe7e2', h: '#2d7fb8', g: '60,230,225', glow: 1, pat: 'lumen', i: '#07182c'}
 };
-const TRAIL = {none: {name: 'No Trail', r: 0, free: 1}, bubbles: {name: 'Bubbles', r: 0}, stars: {name: 'Twinkle', r: 1}, rainbow: {name: 'Rainbow', r: 2}, stardust: {name: 'Stardust', r: 3}};
-const HAT = {none: {name: 'No Hat', r: 0, free: 1}, party: {name: 'Party Hat', r: 0}, sailor: {name: 'Sailor Cap', r: 0}, crown: {name: 'Crown', r: 1}, halo: {name: 'Halo', r: 2}, wizard: {name: 'Wizard Hat', r: 3}};
+const TRAIL = {none: {name: 'No Trail', r: 0, free: 1}, bubbles: {name: 'Bubbles', r: 0}, stars: {name: 'Twinkle', r: 1}, rainbow: {name: 'Rainbow', r: 2}, stardust: {name: 'Stardust', r: 3}, hearts: {name: 'Hearts', r: 1, pass: 1}, ink: {name: 'Ink', r: 1, pass: 1}, comet: {name: 'Comet', r: 2, pass: 1}};
+const HAT = {none: {name: 'No Hat', r: 0, free: 1}, party: {name: 'Party Hat', r: 0}, sailor: {name: 'Sailor Cap', r: 0}, crown: {name: 'Crown', r: 1}, halo: {name: 'Halo', r: 2}, wizard: {name: 'Wizard Hat', r: 3}, bow: {name: 'Bow', r: 0, pass: 1}, shades: {name: 'Shades', r: 1, pass: 1}, pirate: {name: 'Pirate Hat', r: 2, pass: 1}, lantern: {name: 'Lantern', r: 2, pass: 1}};
 const TUBE = {
   ocean: {name: 'Ocean Violet', r: 0, free: 1, day: ['#5468c8', '#7284e4', '#93a2f5', '#2b3a8c'], night: ['#34418f', '#4757ab', '#5d6cc2', '#1a2260']},
   sea: {name: 'Sea Green', r: 0, day: ['#2f9e83', '#4ec3a3', '#7be0c0', '#1a6b59'], night: ['#1d6a5c', '#2c8c79', '#3fa892', '#0f4137']},
   amber: {name: 'Amber Reef', r: 1, day: ['#d98a2b', '#f0a94a', '#ffcb7a', '#8f5412'], night: ['#8a5a1f', '#a8742f', '#c58f48', '#4d3010']},
   ice: {name: 'Ice Crystal', r: 2, day: ['#8fc8f0', '#b4def8', '#e1f4ff', '#4f86b0'], night: ['#4d7399', '#6690b8', '#85adcf', '#2a4560']},
-  obsidian: {name: 'Obsidian', r: 3, day: ['#2a2f45', '#3b4262', '#56d6ff', '#10131f'], night: ['#1a1d2e', '#272c45', '#35c0e8', '#080a12']}
+  obsidian: {name: 'Obsidian', r: 3, day: ['#2a2f45', '#3b4262', '#56d6ff', '#10131f'], night: ['#1a1d2e', '#272c45', '#35c0e8', '#080a12']},
+  gum: {name: 'Bubblegum', r: 1, pass: 1, day: ['#e86aa6', '#ff8fc0', '#ffc2dd', '#9c2f67'], night: ['#8f3f6b', '#b0557f', '#cf7ba0', '#521c3a']},
+  treasure: {name: 'Treasure', r: 3, pass: 1, day: ['#dba91c', '#ffd34a', '#fff4bd', '#7d5606'], night: ['#8f6d16', '#b99328', '#e6cb64', '#4a3606']}
 };
-const SND = {bloop: {name: 'Classic Bloop', r: 0, free: 1}, pop: {name: 'Pop', r: 0}, chime: {name: 'Chime', r: 1}, boing: {name: 'Boing', r: 2}, sparkle: {name: 'Sparkle', r: 3}};
+const SND = {bloop: {name: 'Classic Bloop', r: 0, free: 1}, pop: {name: 'Pop', r: 0}, chime: {name: 'Chime', r: 1}, boing: {name: 'Boing', r: 2}, sparkle: {name: 'Sparkle', r: 3}, drop: {name: 'Water Drop', r: 0, pass: 1}, zap: {name: 'Zap', r: 1, pass: 1}, harp: {name: 'Harp', r: 2, pass: 1}};
 const CATS = [['skin', 'Skins', SKIN], ['trail', 'Trails', TRAIL], ['hat', 'Hats', HAT], ['tube', 'Tubes', TUBE], ['sound', 'Sounds', SND]];
 const DEFAULT = {skin: 'classic', trail: 'none', hat: 'none', tube: 'ocean', sound: 'bloop'};
 const ITEMS = [];
@@ -496,7 +511,7 @@ function saveLockerLocal() { try { localStorage.setItem('jellyBloopLocker', JSON
 function today() { return Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000); }
 function featured() {   // one uncommon, one rare and one legendary item, rotating at local midnight
   const d = today();
-  return [1, 2, 3].map((r, k) => { const pool = ITEMS.filter(i => i.r === r); return pool[(d * 7 + k * 3) % pool.length]; });
+  return [1, 2, 3].map((r, k) => { const pool = ITEMS.filter(i => i.r === r && !i.pass); return pool[(d * 7 + k * 3) % pool.length]; });
 }
 function untilReset() {
   const n = new Date(), nx = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1), s = Math.max(0, Math.floor((nx - n) / 1000));
@@ -504,12 +519,12 @@ function untilReset() {
 }
 function openShop(from) { menu = 'shop'; back = from; bpage = 0; }
 function openLocker(from) { menu = 'locker'; back = from; lpage = 0; }
-function openItem(it) { sel = it; menu = 'item'; seen[it.key] = 1; saveLocker(); if (it.cat === 'sound') playBloop(it.id); }
+function openItem(it, from = 'shop') { sel = it; itemFrom = from; menu = 'item'; seen[it.key] = 1; saveLocker(); if (it.cat === 'sound') playBloop(it.id); }
 function buy(it) {
-  if (isOwned(it) || gold < it.price) return;
+  if (it.pass || isOwned(it) || gold < it.price) return;
   gold -= it.price; own[it.key] = 1;
   try { localStorage.setItem('jellyBloopGold', gold); } catch (e) {}
-  saveLocker(); buySound(); flash = {t: performance.now(), msg: 'Purchased!'}; say(it.name + ' purchased. ' + gold + ' gold left.');
+  saveLocker(); buySound(); flash = {t: performance.now(), msg: 'Purchased!'}; say(it.name + ' purchased. ' + gold + ' gold left.', true);
 }
 function equip(it) {
   eq[it.cat] = eq[it.cat] === it.id ? DEFAULT[it.cat] : it.id;
@@ -524,6 +539,9 @@ function playBloop(id) {
   else if (id === 'chime') { tone(784, 784, 0, 0.2, 'triangle', 0.22); tone(1175, 1175, 0.06, 0.25, 'triangle', 0.18); }
   else if (id === 'boing') { tone(220, 620, 0, 0.1, 'triangle', 0.3); tone(620, 240, 0.1, 0.22, 'triangle', 0.25); }
   else if (id === 'sparkle') { [1319, 1568, 2093].forEach((q, i) => tone(q, q * 1.02, i * 0.04, 0.18, 'sine', 0.16)); }
+  else if (id === 'drop') { tone(1500, 520, 0, 0.06, 'sine', 0.26); tone(620, 1500, 0.05, 0.1, 'sine', 0.24); }
+  else if (id === 'zap') { tone(1700, 240, 0, 0.13, 'sawtooth', 0.1); tone(850, 160, 0, 0.13, 'square', 0.05); }
+  else if (id === 'harp') { [587, 740, 880, 1175].forEach((q, i) => tone(q, q, i * 0.035, 0.32, 'triangle', 0.16)); }
   else tone(f, f * 2.4, 0, 0.12, 'sine', 0.3);
 }
 function buySound() { tone(1047, 1047, 0, 0.12, 'triangle', 0.25); tone(1568, 1568, 0.09, 0.3, 'triangle', 0.25); tone(2093, 2093, 0.2, 0.4, 'sine', 0.1); }
@@ -531,7 +549,7 @@ function equipSound() { tone(700, 900, 0, 0.07, 'sine', 0.18); }
 
 function trailUpdate(dt) {
   const sp = lvl().speed;
-  trail.forEach(p => { p.t += dt * 16.667; p.x -= sp * dt; if (eq.trail === 'bubbles') p.y -= 0.3 * dt; });
+  trail.forEach(p => { p.t += dt * 16.667; p.x -= sp * dt; if (eq.trail === 'bubbles' || eq.trail === 'hearts') p.y -= 0.3 * dt; });
   trail = trail.filter(p => p.t < 700);
   if (state === 'playing' && eq.trail !== 'none' && Math.random() < 0.6) trail.push({x: jelly.x - 8, y: jelly.y + 6 + (Math.random() - 0.5) * 12, t: 0, i: trailN++, r: Math.random()});
 }
@@ -542,6 +560,12 @@ function drawTrail(now, k, list) {
     if (k === 'bubbles') { ctx.strokeStyle = 'rgba(225,246,255,0.95)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 2 + p.r * 4, 0, 7); ctx.stroke(); }
     else if (k === 'stars') { const s = 2 + p.r * 3; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p.x - s, p.y); ctx.lineTo(p.x + s, p.y); ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x, p.y + s); ctx.stroke(); }
     else if (k === 'rainbow') { ctx.fillStyle = 'hsl(' + ((p.i * 24) % 360) + ',90%,65%)'; ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.r * 2, 0, 7); ctx.fill(); }
+    else if (k === 'hearts') {
+      const s = 3 + p.r * 2.5; ctx.fillStyle = p.i % 2 ? '#ff5c9a' : '#ffc0da';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y + s); ctx.bezierCurveTo(p.x - s * 1.7, p.y - s * 0.2, p.x - s * 0.8, p.y - s * 1.4, p.x, p.y - s * 0.4);
+      ctx.bezierCurveTo(p.x + s * 0.8, p.y - s * 1.4, p.x + s * 1.7, p.y - s * 0.2, p.x, p.y + s); ctx.fill();
+    } else if (k === 'ink') { ctx.globalAlpha *= 0.75; ctx.fillStyle = p.i % 2 ? '#6a3fd6' : '#a07bff'; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5 + p.r * 2.5 + p.t / 110, 0, 7); ctx.fill(); }
+    else if (k === 'comet') { const q = Math.max(0, 1 - p.t / 700); ctx.fillStyle = p.i % 3 ? '#8fe3ff' : '#ffffff'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 2 + 9 * q, 0.8 + 2 * q, 0, 0, 7); ctx.fill(); }
     else { ctx.fillStyle = Math.sin(now / 60 + p.i) > 0 ? '#ffe36b' : '#fff8d0'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.5 + p.r * 3, 0, 7); ctx.fill(); }
   });
   ctx.globalAlpha = 1;
@@ -565,6 +589,30 @@ function drawHat(id) {   // drawn around the jelly centre (0,0)
     ctx.fillStyle = '#3f2a9c'; ctx.beginPath(); ctx.ellipse(0, -12, 19, 4.5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#5a3fc8'; ctx.beginPath(); ctx.moveTo(-12, -12); ctx.lineTo(12, -12); ctx.lineTo(4, -40); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffe36b'; ctx.beginPath(); ctx.arc(-1, -24, 2.4, 0, 7); ctx.fill();
+  } else if (id === 'bow') {
+    ctx.fillStyle = '#e5264b'; ctx.strokeStyle = '#8f1230'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+    [-1, 1].forEach(d => {
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.quadraticCurveTo(d * 6, -28, d * 14, -26); ctx.quadraticCurveTo(d * 16.5, -19, d * 13, -12.5); ctx.quadraticCurveTo(d * 6, -11.5, 0, -18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    ctx.fillStyle = '#ff6d86'; ctx.beginPath(); ctx.arc(0, -18.5, 3.6, 0, 7); ctx.fill(); ctx.stroke();
+  } else if (id === 'shades') {   // worn over the eyes
+    ctx.fillStyle = '#10131f';
+    [-6.6, 6.6].forEach(ex => { ctx.beginPath(); ctx.moveTo(ex - 6, -9.4); ctx.lineTo(ex + 6, -9.4); ctx.quadraticCurveTo(ex + 6, -0.4, ex, -0.4); ctx.quadraticCurveTo(ex - 6, -0.4, ex - 6, -9.4); ctx.fill(); });
+    ctx.fillRect(-16.4, -10.2, 32.8, 2.6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    [-6.6, 6.6].forEach(ex => { ctx.beginPath(); ctx.moveTo(ex - 3.4, -4.2); ctx.lineTo(ex - 0.6, -7); ctx.stroke(); });
+  } else if (id === 'pirate') {
+    ctx.fillStyle = '#1d1f33'; ctx.beginPath(); ctx.moveTo(-21, -11); ctx.quadraticCurveTo(-15, -29, 0, -33); ctx.quadraticCurveTo(15, -29, 21, -11); ctx.quadraticCurveTo(0, -18, -21, -11); ctx.fill();
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-21, -11); ctx.quadraticCurveTo(0, -18, 21, -11); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -24, 4, 0, 7); ctx.fill(); ctx.fillRect(-2.1, -22, 4.2, 3.4);
+    ctx.fillStyle = '#1d1f33'; [-1.5, 1.5].forEach(ex => { ctx.beginPath(); ctx.arc(ex, -24, 1, 0, 7); ctx.fill(); });
+  } else if (id === 'lantern') {   // a glowing deep-sea light on a stalk
+    ctx.strokeStyle = '#1f5f70'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(1, -38, 17, -31); ctx.stroke();
+    const gl = ctx.createRadialGradient(18, -28, 1, 18, -28, 15);
+    gl.addColorStop(0, 'rgba(200,255,170,0.95)'); gl.addColorStop(1, 'rgba(200,255,170,0)');
+    ctx.fillStyle = gl; ctx.fillRect(3, -43, 30, 30);
+    ctx.fillStyle = '#f0ffd8'; ctx.beginPath(); ctx.arc(18, -28, 4.2, 0, 7); ctx.fill();
   }
 }
 function drawJellyOld(x, y, now, skinId, hatId, s) {   // the first jelly design, no longer used
@@ -668,7 +716,7 @@ function shopScreen() {
   const cw = (pw - 60) / 3;
   featured().forEach((it, i) => card(px + 20 + i * (cw + 10), py + 82, cw, 120, it, now, true));
   tx('Basics', px + 20, py + 224, 16, 'rgba(255,255,255,0.75)', 'left');
-  const basics = ITEMS.filter(i => i.r === 0 && !i.free), per = 8;
+  const basics = ITEMS.filter(i => i.r === 0 && !i.free && !i.pass), per = 8;
   bpage = Math.max(0, Math.min(bpage, Math.ceil(basics.length / per) - 1));
   basics.slice(bpage * per, bpage * per + per).forEach((it, k) => card(px + 20 + (k % 4) * 82, py + 238 + Math.floor(k / 4) * 86, 74, 82, it, now, false));
   pager(basics.length, per, bpage, px + pw - 20, py + 224, p => { bpage = p; });
@@ -692,16 +740,232 @@ function lockerScreen() {
 function itemScreen() {
   const now = performance.now(), it = sel, pw = 340, ph = 470, px = (W - pw) / 2, py = Math.max(8, (H - ph) / 2), owned = isOwned(it);
   panel(px, py, pw, ph, it.name);
-  tx(RARITY[it.r] + '  \u00b7  ' + CATS.find(c => c[0] === it.cat)[1].replace(/s$/, ''), W / 2, py + 66, 16, RCOL[it.r]);
+  tx(RARITY[it.r] + '  \u00b7  ' + CATS.find(c => c[0] === it.cat)[1].replace(/s$/, '') + (it.pass ? '  \u00b7  Battle Pass' : ''), W / 2, py + 66, 16, RCOL[it.r]);
   drawPreview(Object.assign({}, eq, {[it.cat]: it.id}), px + 20, py + 84, pw - 40, 190, now, 2.2);
   if (it.cat === 'sound') { hits.push({x: px + 20, y: py + 84, w: pw - 40, h: 190, fn: () => playBloop(it.id), label: 'Listen to ' + it.name}); tx('Tap the preview to listen', W / 2, py + 288, 14, 'rgba(255,255,255,0.7)'); }
-  if (now - flash.t < 1600) text(flash.msg, py + 130, 30);
+  if (now - flash.t < 1600) text(flash.msg, py + 254, 28);
   if (owned) btn(px + 20, py + 330, pw - 40, 50, eq[it.cat] === it.id ? 'Unequip' : 'Equip', () => equip(it));
-  else {
+  else if (it.pass) {
+    const k = passKey(it.key), n = +k.slice(1), can = canClaim(k);
+    tx((k[0] === 'g' ? 'Gold track' : 'Free') + ' reward at level ' + n, W / 2, py + 308, 16, 'rgba(255,255,255,0.85)');
+    btn(px + 20, py + 330, pw - 40, 50, can ? 'Claim' : n > level() ? 'Reach level ' + n : 'Needs the gold track', () => claim(k), can);
+  } else {
     tx('Price ' + it.price + '  \u00b7  You have ' + gold, W / 2, py + 308, 16, 'rgba(255,255,255,0.85)');
     btn(px + 20, py + 330, pw - 40, 50, gold >= it.price ? 'Buy for ' + it.price + ' gold' : 'Not enough gold', () => buy(it), gold >= it.price);
   }
-  btn(px + 20, py + ph - 58, pw - 40, 44, 'Back', () => { menu = 'shop'; });
+  btn(px + 20, py + ph - 58, pw - 40, 44, 'Back', () => { menu = itemFrom; });
+}
+
+// ---- XP, player levels and the Battle Pass (in-game gold only, and nothing expires) ----
+const XP_TUBE = 10, XP_COIN = 5, BONUS = 50;   // XP per tube, XP per gold a coin is worth, gold for every level after the last reward
+const SEASON = 1, SEASON_NAME = 'Deep Glow', TRACK_PRICE = 400, PER = 5;   // PER = levels shown per page
+const PASS = [   // one row per level: [free reward, gold track reward]; a number is gold, a text is an item
+  [10, 'hat:shades'], [10, 15], ['sound:drop', 15], [10, 'trail:ink'], [10, 20],
+  ['hat:bow', 20], [10, 'sound:zap'], [10, 20], [10, 20], ['skin:peach', 'hat:pirate'],
+  [15, 20], [15, 20], [15, 'skin:ember'], [15, 20], ['tube:gum', 25],
+  [15, 'sound:harp'], [15, 25], [15, 25], [15, 'hat:lantern'], ['trail:hearts', 25],
+  [20, 25], [20, 'skin:pearl'], [20, 25], [20, 25], [30, 'tube:treasure'],
+  [20, 30], [20, 'trail:comet'], [20, 30], [20, 30], [100, 'skin:abyss']
+];
+const TRACK_ITEMS = PASS.map(p => p[1]).filter(r => typeof r === 'string'), TRACK_GOLD = PASS.reduce((s, p) => s + (typeof p[1] === 'number' ? p[1] : 0), 0);
+let xp = 0, goldTrack = false, claimed = {}, ppage = 0, itemFrom = 'shop', toast = null, note = {t: -9999, msg: ''};
+try {
+  const d = JSON.parse(localStorage.getItem('jellyBloopPass') || '{}');
+  xp = Math.max(0, Math.floor(+d.xp) || 0); goldTrack = !!d.track;
+  if (d.claimed && typeof d.claimed === 'object') claimed = d.claimed;
+} catch (e) {}
+function passData() { return {season: SEASON, xp, track: goldTrack, claimed}; }
+function xpFor(L) { return 100 * L * (L - 1); }   // total XP needed for level L: 0, 200, 600, 1200, 2000 and so on
+function levelAt(v) { return Math.floor((1 + Math.sqrt(1 + v / 25)) / 2); }
+function level() { return levelAt(xp); }
+function num(n) { return n.toLocaleString('en-US'); }
+
+function addXP(n) {
+  const before = level();
+  xp += n; runXP += n;
+  const after = level();
+  for (let L = before + 1; L <= after; L++) levelUp(L);
+  if (after > before) { saveLocal(); dbSave(true); }
+}
+function levelUp(L) {
+  let msg = 'New reward in the Battle Pass';
+  if (L > PASS.length) { gold += BONUS; runGold += BONUS; msg = '+' + BONUS + ' gold'; }
+  toast = {at: performance.now(), msg: 'Level ' + L + '! ' + msg};
+  pops.push({x: W / 2, y: 176, msg: 'Level ' + L + '!', col: '#ffe27a', big: true, t: -600});
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * 6.283, v = 1 + Math.random() * 2.5;
+    sparks.push({x: W / 2, y: 176, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: i % 2 ? '#ffe27a' : '#8fe8ff', t: 0});
+  }
+  levelSound(); say(toast.msg);
+}
+function levelSound() {   // short fanfare, a moment after any coin or checkpoint sound
+  [523, 659, 784, 1047].forEach((f, i) => { tone(f, f, 0.18 + i * 0.09, 0.26, 'triangle', 0.22); tone(f * 2, f * 2, 0.18 + i * 0.09, 0.18, 'sine', 0.05); });
+  [784, 1047, 1319].forEach(f => tone(f, f, 0.56, 0.7, 'sine', 0.13));
+}
+function claimSound() { tone(660, 990, 0, 0.1, 'triangle', 0.22); tone(1319, 1319, 0.09, 0.24, 'sine', 0.18); }
+
+// rewards have a key: f7 is the free reward at level 7, g7 is the gold track reward at level 7
+function reward(k) { const p = PASS[+k.slice(1) - 1]; return p && p[k[0] === 'g' ? 1 : 0]; }
+function itemOf(key) { return ITEMS.find(i => i.key === key); }
+function passKey(key) { const n = PASS.findIndex(p => p.includes(key)); return (PASS[n][0] === key ? 'f' : 'g') + (n + 1); }
+function canClaim(k) { return reward(k) !== undefined && !claimed[k] && +k.slice(1) <= level() && (k[0] === 'f' || goldTrack); }
+function claimables() {
+  const out = [];
+  for (let n = 1; n <= Math.min(level(), PASS.length); n++) out.push('f' + n, 'g' + n);
+  return out.filter(canClaim);
+}
+function give(k) {   // hands over one reward, exactly once
+  const r = reward(k); claimed[k] = 1;
+  if (typeof r === 'number') gold += r; else own[r] = 1;
+  return r;
+}
+function setNote(msg) { note = {t: performance.now(), msg}; say(msg, true); }
+function claim(k) {
+  if (!canClaim(k)) return;
+  const r = give(k);
+  saveLocal(); dbSave(true);
+  if (typeof r === 'number') { claimSound(); setNote('+' + r + ' gold'); return; }
+  const it = itemOf(r);
+  if (it.cat !== 'sound') buySound();
+  openItem(it, 'pass'); flash = {t: performance.now(), msg: 'Unlocked!'};
+}
+function claimAll() {
+  let g = 0, n = 0;
+  claimables().forEach(k => { const r = give(k); if (typeof r === 'number') g += r; else n++; });
+  if (!g && !n) return;
+  saveLocal(); dbSave(true); buySound();
+  setNote([g ? '+' + g + ' gold' : '', n ? n + (n > 1 ? ' new items' : ' new item') + ' in your Locker' : ''].filter(Boolean).join(' and '));
+}
+function buyTrack() {
+  if (goldTrack || gold < TRACK_PRICE) return;
+  gold -= TRACK_PRICE; goldTrack = true;
+  saveLocal(); dbSave(true); buySound();
+  openPass(back); setNote('Gold track unlocked!');
+}
+function openPass(from) {   // opens on the first reward you can claim, or on your current level
+  menu = 'pass'; back = from;
+  const first = claimables()[0];
+  ppage = Math.floor((Math.min(first ? +first.slice(1) : level(), PASS.length) - 1) / PER);
+}
+
+function xpBar(x, y, w, h, bg) {
+  const L = level(), f = (xp - xpFor(L)) / (xpFor(L + 1) - xpFor(L));
+  rr(x, y, w, h, h / 2, bg);
+  if (f > 0) rr(x, y, Math.max(h, w * f), h, h / 2, '#ffe27a');
+}
+function levelPill(x, y) {
+  rr(x, y, 112, 36, 16, 'rgba(5,25,45,0.65)');
+  tx('Level ' + level(), x + 12, y + 14, 16, '#ffffff', 'left');
+  xpBar(x + 12, y + 25, 88, 5, 'rgba(255,255,255,0.3)');
+}
+function drawToast() {   // sits on the sand, so it never covers the tubes
+  const age = toast ? performance.now() - toast.at : 9999;
+  if (age > 3400) return;
+  ctx.font = '600 15px Fredoka, ui-rounded, system-ui, -apple-system, sans-serif';
+  const w = ctx.measureText(toast.msg).width + 28;
+  ctx.globalAlpha = Math.max(0, Math.min(1, age / 200, (3400 - age) / 400));
+  rr((W - w) / 2, H - 35, w, 30, 15, 'rgba(5,25,45,0.9)'); tx(toast.msg, W / 2, H - 19, 15, '#ffe27a');
+  ctx.globalAlpha = 1;
+}
+function passBtn(x, y, w, h, from, size = 22) {   // Battle Pass button with a red counter when rewards are waiting
+  const n = claimables().length;
+  btn(x, y, w, h, 'Battle Pass', () => openPass(from), true, 'Battle Pass' + (n ? ', ' + n + (n > 1 ? ' rewards' : ' reward') + ' to claim' : ''), size);
+  if (n) { ctx.fillStyle = '#d11a2a'; ctx.beginPath(); ctx.arc(x + w - 8, y + 6, 12, 0, 7); ctx.fill(); tx(n, x + w - 8, y + 7, 14, '#ffffff'); }
+}
+function goldCoin(x, y, r) {
+  ctx.fillStyle = '#ff9f1c'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(x, y, r - 2, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#d98200'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r - 4.5, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, r - 4, Math.PI * 1.1, Math.PI * 1.5); ctx.stroke();
+}
+function padlock(x, y, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(x, y - 3, 3.4, Math.PI, 0); ctx.stroke();
+  rr(x - 5.5, y - 3, 11, 8.5, 2, col);
+}
+function rewardCell(x, y, w, h, k, now) {
+  const n = +k.slice(1), gs = k[0] === 'g', r = reward(k), it = typeof r === 'string' ? itemOf(r) : null, name = it ? it.name : r + ' gold';
+  const can = canClaim(k), done = !!claimed[k], needsTrack = gs && !goldTrack;
+  rr(x - 1.5, y - 1.5, w + 3, h + 3, 13, can ? '#9dffb0' : it ? RCOL[it.r] : '#4a6a8c');
+  rr(x, y, w, h, 12, can ? '#15803d' : '#0e284a');
+  if (it) icon(it, x + (it.cat === 'trail' ? 22 : 26), y + h / 2 - (it.cat === 'skin' || it.cat === 'hat' ? 4 : 0), now, 0.62); else goldCoin(x + 26, y + h / 2, 13);
+  if (done) rr(x, y, 52, h, 12, 'rgba(14,40,74,0.6)');
+  tx(name, x + 54, y + h / 2 - 8, 15, '#ffffff', 'left');
+  tx(can ? 'Claim' : done ? 'Claimed' : needsTrack ? 'Gold track' : 'Level ' + n, x + 54, y + h / 2 + 11, 13, can ? '#ffffff' : done ? '#9dffb0' : 'rgba(255,255,255,0.75)', 'left');
+  if (done) { ctx.strokeStyle = '#9dffb0'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x + w - 20, y + h / 2 + 10); ctx.lineTo(x + w - 16.5, y + h / 2 + 14); ctx.lineTo(x + w - 10, y + h / 2 + 6); ctx.stroke(); }
+  else if (needsTrack) padlock(x + w - 14, y + h / 2 + 10, '#ffe27a');
+  hits.push({x, y, w, h, label: 'Level ' + n + ', ' + (gs ? 'gold track' : 'free') + ': ' + name + ', ' + (can ? 'ready to claim' : done ? 'claimed' : needsTrack ? 'needs the gold track' : 'unlocks at level ' + n),
+    fn: () => can ? claim(k) : it ? openItem(it, 'pass') : setNote(done ? 'You already claimed this' : needsTrack ? 'Unlock the gold track to get this' : 'Reach level ' + n + ' to get this')});
+}
+function passScreen() {
+  const now = performance.now(), pw = 370, ph = 574, px = (W - pw) / 2, py = Math.max(8, (H - ph) / 2), L = level(), n = claimables().length;
+  panel(px, py, pw, ph, 'Battle Pass');
+  if (now - note.t < 2600) tx(note.msg, W / 2, py + 63, 16, '#ffe27a'); else tx('Season ' + SEASON + ': ' + SEASON_NAME, W / 2, py + 63, 15, 'rgba(255,255,255,0.8)');
+  // your level
+  ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(px + 36, py + 98, 20, 0, 7); ctx.fill();
+  tx(L, px + 36, py + 99, L > 99 ? 15 : 20, '#04162a');
+  tx('Level ' + L, px + 66, py + 88, 16, '#ffffff', 'left');
+  tx(num(xp - xpFor(L)) + ' / ' + num(xpFor(L + 1) - xpFor(L)) + ' XP', px + pw - 16, py + 88, 14, 'rgba(255,255,255,0.85)', 'right');
+  xpBar(px + 66, py + 101, pw - 82, 12, 'rgba(255,255,255,0.2)');
+  // the two tracks
+  tx('Free', px + 89, py + 133, 15, '#ffffff'); tx('Gold track', px + pw - 89, py + 133, 15, '#ffe27a');
+  const y0 = py + 146;
+  for (let i = 0; i < PER; i++) {
+    const lv = ppage * PER + i + 1, ry = y0 + i * 57;
+    if (lv > PASS.length) break;
+    if (i < PER - 1 && lv < PASS.length) { ctx.fillStyle = L > lv ? '#ffe27a' : '#33557a'; ctx.fillRect(W / 2 - 2, ry + 26, 4, 57); }
+  }
+  for (let i = 0; i < PER; i++) {
+    const lv = ppage * PER + i + 1, ry = y0 + i * 57;
+    if (lv > PASS.length) break;
+    ctx.fillStyle = L >= lv ? '#ffe27a' : '#33557a'; ctx.beginPath(); ctx.arc(W / 2, ry + 26, 15, 0, 7); ctx.fill();
+    tx(lv, W / 2, ry + 27, 15, L >= lv ? '#04162a' : '#ffffff');
+    rewardCell(px + 14, ry, 150, 52, 'f' + lv, now);
+    rewardCell(px + pw - 164, ry, 150, 52, 'g' + lv, now);
+  }
+  tx(L >= PASS.length ? 'Every new level: +' + BONUS + ' gold' : 'Tubes and coins give XP', px + 16, py + 449, 14, 'rgba(255,255,255,0.75)', 'left');
+  pager(PASS.length, PER, ppage, px + pw - 12, py + 449, p => { ppage = p; });
+  btn(px + 14, py + 472, goldTrack ? pw - 28 : 166, 44, n ? 'Claim all (' + n + ')' : 'Nothing to claim', claimAll, n > 0, 'Claim all, ' + n + (n > 1 ? ' rewards' : ' reward'), 18);
+  if (!goldTrack) {
+    rr(px + pw - 180, py + 472, 166, 44, 14, '#ffd23f'); tx('Get gold track', px + pw - 97, py + 495, 18, '#04162a');
+    hits.push({x: px + pw - 180, y: py + 472, w: 166, h: 44, fn: () => { menu = 'track'; }, label: 'Get the gold track, ' + TRACK_PRICE + ' gold'});
+  }
+  btn(px + 14, py + 522, pw - 28, 44, 'Back', () => { menu = back; });
+}
+function trackScreen() {   // shows what is on the gold track, and asks before spending gold
+  const now = performance.now(), pw = 350, ph = 500, px = (W - pw) / 2, py = Math.max(8, (H - ph) / 2);
+  const show = TRACK_ITEMS.map(itemOf).filter(i => i.cat !== 'sound'), it = show[Math.floor(now / 1800) % show.length];
+  panel(px, py, pw, ph, 'Gold track');
+  drawPreview(Object.assign({}, DEFAULT, {[it.cat]: it.id}), px + 20, py + 60, pw - 40, 170, now, 2.1);
+  tx(it.name + '  \u00b7  Level ' + passKey(it.key).slice(1), W / 2, py + 248, 16, RCOL[it.r]);
+  tx(TRACK_ITEMS.length + ' items you can\'t get in the shop,', W / 2, py + 280, 15, '#ffffff');
+  tx('and ' + TRACK_GOLD + ' gold back by level ' + PASS.length + '.', W / 2, py + 300, 15, '#ffffff');
+  tx('Includes levels you\'ve already reached.', W / 2, py + 324, 14, 'rgba(255,255,255,0.8)');
+  tx('Price ' + TRACK_PRICE + '  \u00b7  You have ' + num(gold), W / 2, py + 354, 16, '#ffe27a');
+  btn(px + 20, py + 372, pw - 40, 50, gold >= TRACK_PRICE ? 'Unlock for ' + TRACK_PRICE + ' gold' : 'Not enough gold', buyTrack, gold >= TRACK_PRICE);
+  btn(px + 20, py + ph - 60, pw - 40, 44, 'Back', () => { menu = 'pass'; });
+}
+
+// ---- website only: one copy of the game runs at a time, so an old tab can never save over newer progress ----
+const onSite = typeof jellySite !== 'undefined', me = Math.random().toString(36).slice(2);
+let mine = false, elsewhere = false;
+function storedT() { try { return +localStorage.getItem('jellyBloopT') || 0; } catch (e) { return 0; } }
+let knownT = storedT();   // when the progress this copy knows about was saved
+function awake() {   // runs on every tap and key press; false means this copy was out of date and is reloading
+  if (!onSite) return true;
+  if (!mine || elsewhere) { mine = true; try { localStorage.setItem('jellyBloopTab', me); } catch (e) {} }   // tells the other copies to step aside
+  if (!elsewhere && storedT() <= knownT) return true;
+  location.reload(); return false;
+}
+if (onSite) {
+  addEventListener('storage', e => { if (e.key === 'jellyBloopTab' && e.newValue && e.newValue !== me && !elsewhere) { saveLocal(); elsewhere = true; } });   // save the last few seconds, then step aside
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (elsewhere || storedT() > knownT)) location.reload(); });
+}
+function elsewhereScreen() {
+  const pw = 330, ph = 200, px = (W - pw) / 2, py = (H - ph) / 2;
+  panel(px, py, pw, ph, 'Open in another tab');
+  tx('The game runs in one tab at a time,', W / 2, py + 74, 15, '#ffffff'); tx('so your progress stays safe.', W / 2, py + 94, 15, '#ffffff');
+  btn(px + 20, py + 122, pw - 40, 54, 'Play here', () => {});
 }
 
 // ---- save everything: on exit, when the app goes to the background, and every few seconds ----
@@ -709,11 +973,15 @@ let lastSave = 0;
 function saveLocal() {
   try {
     if (score > best) best = score;
+    const j = JSON.stringify(snapshot());
+    if (j === lastLocalJ || elsewhere) return;   // nothing new here, so don't touch what another copy may have saved
+    if (onSite && !mine && storedT() > knownT) { elsewhere = true; return; }
     localStorage.setItem('jellyBloopBest', best);
     localStorage.setItem('jellyBloopGold', gold);
     localStorage.setItem('jellyBloopMode', mode);
+    localStorage.setItem('jellyBloopPass', JSON.stringify(passData()));
     persistLocal(); saveLockerLocal();
-    const j = JSON.stringify(snapshot()); if (j !== lastLocalJ) { lastLocalJ = j; localStorage.setItem('jellyBloopT', Date.now()); }
+    knownT = Date.now(); localStorage.setItem('jellyBloopT', knownT); lastLocalJ = j;
     {   // the current run: where you are (level and tube count), or your last checkpoint if you crashed
       const over = state === 'over';
       localStorage.setItem('jellyBloopRun', JSON.stringify({score: over ? runCp : score, elapsed: over ? (cps[runCp] || 0) : Math.floor(elapsed), runCp, hudOff}));
@@ -728,9 +996,10 @@ try {   // pick up where you left off
 } catch (e) {}
 
 // ---- keep everything safe: on this device AND on your account (the artifact's private per-person database) ----
-let dbDoc = null, dbBusy = false, dbAgain = false, dbLast = '', dbAt = 0, lastLocalJ = '';
+let dbDoc = null, dbBusy = false, dbAgain = false, dbLast = '', dbAt = 0, lastLocalJ = JSON.stringify(snapshot());
+const bootT = knownT, boot = {gold, xp, track: goldTrack, claimed: Object.assign({}, claimed)};   // how things were when the page opened
 function runInfo() { const over = state === 'over'; return {score: over ? runCp : score, elapsed: over ? (cps[runCp] || 0) : Math.floor(elapsed), runCp, hudOff}; }
-function snapshot() { return {best, gold, mode, cps, saves, own, eq, seen, run: runInfo()}; }
+function snapshot() { return {best, gold, mode, cps, saves, own, eq, seen, pass: passData(), run: runInfo()}; }
 function persist() { persistLocal(); dbSave(true); }
 function saveLocker() { saveLockerLocal(); dbSave(true); }
 function saveAll(force) { saveLocal(); dbSave(force); }
@@ -744,19 +1013,23 @@ async function dbSave(force) {   // writes only when something really changed, o
   dbBusy = false; if (dbAgain) { dbAgain = false; dbSave(true); }
 }
 function mergeSnapshot(d, t) {   // combine the account copy with this device; nothing you earned or bought is dropped
-  let localT = 0; try { localT = +localStorage.getItem('jellyBloopT') || 0; } catch (e) {}
-  const newer = t > localT;
+  const newer = t > bootT, p = d.pass || {}, pc = p.claimed && typeof p.claimed === 'object' ? p.claimed : {};
+  const worth = list => list.reduce((sum, k) => sum + (typeof reward(k) === 'number' ? reward(k) : 0), 0);
   best = Math.max(best, d.best || 0);
   Object.keys(d.cps || {}).forEach(k => { if (!(k in cps)) cps[k] = d.cps[k]; });
   Object.assign(own, d.own || {}); Object.assign(seen, d.seen || {});
   if (newer) {
-    if (typeof d.gold === 'number') gold = d.gold;
+    // the account's gold, plus what changed here since the page opened, plus gold rewards only this device had claimed, minus any claimed twice
+    const refund = goldTrack && !boot.track && p.track ? TRACK_PRICE : 0;   // the gold track was already bought on another device
+    if (typeof d.gold === 'number') gold = Math.max(0, d.gold + gold - boot.gold + refund + worth(Object.keys(boot.claimed).filter(k => !pc[k])) - worth(Object.keys(claimed).filter(k => !boot.claimed[k] && pc[k])));
     if (Array.isArray(d.saves)) saves = d.saves;
     Object.assign(eq, d.eq || {});
     if (d.mode && THEME[d.mode]) { mode = d.mode; T = THEME[mode]; }
     const r = d.run;
     if (r && r.score > 0 && state === 'ready' && score === 0) { loadRun(r.score, r.elapsed); runCp = r.runCp || 0; hudOff = !!r.hudOff; }
-  }
+  } else gold += worth(Object.keys(pc).filter(k => !claimed[k]));
+  xp = Math.max(xp, (Math.floor(+p.xp) || 0) + (newer ? xp - boot.xp : 0));
+  Object.assign(claimed, pc); goldTrack = goldTrack || !!p.track;
   CATS.forEach(c => { if (!c[2][eq[c[0]]]) eq[c[0]] = DEFAULT[c[0]]; });
   saveLocal();
 }
@@ -849,8 +1122,24 @@ function drawJelly(x, y, now, skinId, hatId, s, look, mood) {   // used by the g
   ctx.closePath(); ctx.fill();
   if (sk.pat === 'dots') { ctx.fillStyle = 'rgba(255,255,255,0.55)'; [[-9, -10], [0, -13], [9, -9], [-13, -3], [13, -3]].forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fill(); }); }
   if (sk.pat === 'stars') {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = sk.pc || '#ffffff';
     [[-9, -10], [0, -13], [9, -9], [-13, -3], [13, -3], [-3, -9]].forEach((p, i) => { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(now / 250 + i * 2); ctx.beginPath(); ctx.arc(p[0], p[1], 1.4, 0, 7); ctx.fill(); });
+    ctx.globalAlpha = 1;
+  }
+  if (sk.pat === 'sheen') {   // soft mother-of-pearl bands
+    ['#ff9fd0', '#8fe6ff', '#ffe58a'].forEach((col, i) => {
+      ctx.globalAlpha = 0.45 + 0.25 * Math.sin(now / 600 + i * 2.1); ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(0, 2, 15 - i * 3, 16 - i * 3, 0, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+  if (sk.pat === 'lumen') {   // lights that ripple along the rim
+    ctx.fillStyle = '#7dfff6';
+    [[-14.5, -2.5], [-11.5, -9.5], [-5, -14], [5, -14], [11.5, -9.5], [14.5, -2.5]].forEach((p, i) => {
+      const a = 0.6 + 0.4 * Math.sin(now / 300 - i * 0.9);
+      ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, 7); ctx.fill();
+      ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(p[0], p[1], 1.7, 0, 7); ctx.fill();
+    });
     ctx.globalAlpha = 1;
   }
   ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(-9, -10, 4.2, 2.2, -0.6, 0, 7); ctx.fill();   // shine
@@ -877,8 +1166,8 @@ function drawJelly(x, y, now, skinId, hatId, s, look, mood) {   // used by the g
 
 // ---- keyboard and screen reader access: Tab or arrows move between buttons, Enter presses, Escape closes menus ----
 const live = document.getElementById('live');
-let focusI = -1, kb = false, lastView = '', lastLabel = '', viewTitle = '';
-function say(t) { if (live) live.textContent = live.textContent === t ? t + '\u00a0' : t; }
+let focusI = -1, kb = false, lastView = '', lastLabel = '', viewTitle = '', quiet = 0;
+function say(t, hold) { if (live) live.textContent = live.textContent === t ? t + '\u00a0' : t; if (hold) quiet = performance.now() + 900; }   // hold: don't let a button name talk over this
 function targets() { let from = 0; hits.forEach((h, i) => { if (h.block) from = i + 1; }); return hits.slice(from); }
 function step(d) {   // returns false when focus should leave the game (never trapped outside a menu)
   const t = targets(); let n = focusI < 0 && d < 0 ? (menu ? t.length - 1 : -1) : focusI + d;
@@ -888,17 +1177,17 @@ function step(d) {   // returns false when focus should leave the game (never tr
 }
 function act() { const h = targets()[focusI]; if (!h) return false; h.fn(); return true; }
 function keys() {   // runs after each frame: announce new screens and draw the focus ring
-  const view = (menu || '') + '|' + state;
+  const view = (elsewhere ? 'elsewhere' : menu || '') + '|' + state;
   if (view !== lastView) {
     lastView = view; focusI = -1;
-    if (menu) { const t = targets(); if (kb && menu !== 'rename' && t.length) { focusI = 0; lastLabel = t[0].label; } say(viewTitle + (focusI === 0 ? '. ' + lastLabel : '')); }
+    if (menu || elsewhere) { const t = targets(); if (kb && menu !== 'rename' && t.length) { focusI = 0; lastLabel = t[0].label; } if (performance.now() > quiet) say(viewTitle + (focusI === 0 ? '. ' + lastLabel : '')); }
     else if (state === 'over') say('Game over. Score ' + score + ', best ' + best + '.');
     else if (state === 'ready') say(score ? 'Ready at tube ' + score : 'Ready to play');
   }
   if (!kb || focusI < 0) return;
   const t = targets(); if (!t.length) { focusI = -1; return; }
   focusI = Math.min(focusI, t.length - 1);
-  const h = t[focusI]; if (h.label !== lastLabel) { lastLabel = h.label; say(lastLabel); }
+  const h = t[focusI]; if (h.label !== lastLabel) { lastLabel = h.label; if (performance.now() > quiet) say(lastLabel); }
   ctx.lineJoin = 'round'; ctx.strokeStyle = '#04162a'; ctx.lineWidth = 7; ctx.strokeRect(h.x, h.y, h.w, h.h);
   ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.strokeRect(h.x, h.y, h.w, h.h);
 }
@@ -928,6 +1217,7 @@ addEventListener('pointerdown', e => {
   if (e.target && e.target.id === 'ren') return;
   kb = false; focusI = -1;
   e.preventDefault();
+  if (!awake()) return;
   const r = cv.getBoundingClientRect(), lx = (e.clientX - r.left) * W / r.width, ly = (e.clientY - r.top) * H / r.height;
   for (let i = hits.length - 1; i >= 0; i--) {
     const h = hits[i];
@@ -939,6 +1229,7 @@ addEventListener('keydown', e => {
   if (e.target && e.target.id === 'ren') { if (e.key === 'Enter') endRename(true); else if (e.key === 'Escape') endRename(false); else if (e.key === 'Tab') { e.preventDefault(); kb = true; cv.focus(); step(1); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Tab') { kb = true; if (step(e.shiftKey ? -1 : 1)) { e.preventDefault(); cv.focus({preventScroll: true}); } return; }
+  if (!awake()) return;
   if (menu && e.code.startsWith('Arrow')) { e.preventDefault(); kb = true; step(e.code === 'ArrowDown' || e.code === 'ArrowRight' ? 1 : -1); return; }
   if (e.key === 'Enter' || (e.code === 'Space' && focusI >= 0 && (menu || state !== 'playing'))) { e.preventDefault(); if (!e.repeat) { kb = true; if (!act()) press(); } return; }
   if (e.code === 'KeyN') toggleMode();
@@ -973,8 +1264,8 @@ function update(dt, now) {
     const hx = jelly.x - 12, hy = jelly.y - 12;
     const hit = corals.some(c => parts(c).some(p => hx < p[0] + p[2] && p[0] < hx + 24 && hy < p[1] + p[3] && p[1] < hy + 24));
     if (hit || jelly.y + 16 > FLOOR) {
-      state = 'over'; overAt = now; overSound(); dbSave(true);
-      if (score > best) { best = score; try { localStorage.setItem('jellyBloopBest', best); } catch (e) {} }
+      state = 'over'; overAt = now; overSound();
+      saveLocal(); dbSave(true);   // also updates the best score
     }
   } else if (jelly.y + 16 < FLOOR) {
     jelly.vel += GRAVITY * dt; jelly.y = Math.min(jelly.y + jelly.vel * dt, FLOOR - 16);
@@ -1042,7 +1333,10 @@ function draw(now) {
   } else if (state === 'ready') {
     text(score ? 'Tube ' + score : 'Jelly Bloop', H / 4, 56); text(score ? (kb ? 'Press Space to continue!' : 'Tap to continue!') : kb ? 'Press Space to bloop!' : 'Tap to bloop!', H * 0.68, 28);
   } else {
-    text('Game over', H / 3, 56); text('Score: ' + score + '  ·  Best: ' + best, H / 3 + 60, 28); text('Time: ' + Math.floor(elapsed / 1000) + 's  ·  Gold: +' + runGold, H / 3 + 96, 28); text(kb ? (runCp ? 'Press Space to start over' : 'Press Space to retry') : runCp ? 'Tap anywhere to start over' : 'Tap to retry', H / 3 + 140, 28);
+const o = H / 3;
+    text('Game over', o, 56); text('Score: ' + score + '  \u00b7  Best: ' + best, o + 60, 28); text('Time: ' + Math.floor(elapsed / 1000) + 's  \u00b7  Gold: +' + runGold, o + 96, 28);
+    text('XP: +' + num(runXP) + '  \u00b7  Level ' + level(), o + 132, 28); xpBar(W / 2 - 120, o + 153, 240, 12, 'rgba(5,25,45,0.65)');
+    text(kb ? (runCp ? 'Press Space to start over' : 'Press Space to retry') : runCp ? 'Tap anywhere to start over' : 'Tap to retry', o + 195, 28);
   }
 }
 
@@ -1050,6 +1344,7 @@ function loop() {
   const now = performance.now();
   const dt = Math.min((now - last) / 16.667, 3);
   last = now;
+  if (elsewhere) { draw(now); hits = []; elsewhereScreen(); keys(); requestAnimationFrame(loop); return; }
   if (now - lastSave > 4000) { saveAll(); lastSave = now; }
   if (!menu) update(dt, now);
   draw(now); hud(); keys();
